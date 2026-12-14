@@ -1,0 +1,6 @@
+{
+  "name": "MemoryMap AI",
+  "description": "Explore the World. Remember Everything. An interactive geospatial memory atlas, historical explorer, and contextual AI guide.",
+  "requestFramePermissions": ["microphone", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
