@@ -1,5 +1,14 @@
 import type { GeoLocation, NearbyPlace } from '../types/memorymap';
 
+const RAW_API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '';
+export const API_BASE_URL = RAW_API_BASE.replace(/\/+$/, '');
+
+export function apiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  return API_BASE_URL ? `${API_BASE_URL}${normalized}` : normalized;
+}
+
 export class ApiUnavailableError extends Error {
   constructor(message = 'Backend API server is not running in this environment.') {
     super(message);

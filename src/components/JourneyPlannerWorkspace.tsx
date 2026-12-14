@@ -20,7 +20,7 @@ import type {
   SavedJourney,
 } from '../types/memorymap';
 import { downloadTextFile, exportJourneyAsGpx, totalRouteDistanceKm } from '../lib/geo';
-import { fallbackGeocodeSearch, parseJsonResponse } from '../lib/http';
+import { apiUrl, fallbackGeocodeSearch, parseJsonResponse } from '../lib/http';
 
 interface JourneyPlannerWorkspaceProps {
   selectedLocation: GeoLocation | null;
@@ -146,7 +146,7 @@ export function JourneyPlannerWorkspace({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/ai/journey', {
+      const res = await fetch(apiUrl('/api/ai/journey'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -250,7 +250,7 @@ export function JourneyPlannerWorkspace({
       let first: { name: string; lat: number; lng: number; region: string; displayName: string } | undefined;
       try {
         const res = await fetch(
-          `/api/geocode/search?q=${encodeURIComponent(customStopName.trim())}`
+          apiUrl(`/api/geocode/search?q=${encodeURIComponent(customStopName.trim())}`)
         );
         const json = await parseJsonResponse<{ results?: typeof first[] }>(res);
         first = json.results?.[0];

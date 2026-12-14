@@ -1,10 +1,15 @@
 import dotenv from 'dotenv';
+import fs from 'fs';
+import path from 'path';
+
+const envLocalPath = path.resolve(process.cwd(), '.env.local');
+if (fs.existsSync(envLocalPath)) {
+  dotenv.config({ path: envLocalPath });
+}
 dotenv.config();
 
 import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import fs from 'fs';
-import path from 'path';
 import { fileURLToPath } from 'url';
 import {
   GoogleGenAI,
@@ -671,6 +676,43 @@ async function fetchWikipediaRichNearby(
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
+
+  const allowedOrigins = new Set(
+    (process.env.ALLOWED_ORIGINS || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+  );
+  if (process.env.APP_URL && process.env.APP_URL !== 'MY_APP_URL') {
+    try {
+      allowedOrigins.add(new URL(process.env.APP_URL).origin);
+    } catch {
+      // ignore invalid APP_URL
+    }
+  }
+
+  app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+    const origin = req.headers.origin;
+    if (origin) {
+      const isPermitted =
+        allowedOrigins.size === 0 ||
+        allowedOrigins.has('*') ||
+        allowedOrigins.has(origin);
+      if (isPermitted) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+        res.setHeader('Access-Control-Allow-Credentials', 'true');
+        res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+      }
+    }
+    if (req.method === 'OPTIONS') {
+      res.sendStatus(204);
+      return;
+    }
+    next();
+  });
+
   app.use(express.json({ limit: '15mb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
@@ -2073,7 +2115,9 @@ Ensure every stop has accurate real-world latitude and longitude coordinates, re
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.resolve(__dirname, 'dist');
+    const localDist = path.resolve(__dirname, 'dist');
+    const cwdDist = path.resolve(process.cwd(), 'dist');
+    const distPath = fs.existsSync(localDist) ? localDist : cwdDist;
     if (fs.existsSync(distPath)) {
       app.use(express.static(distPath));
       app.get('*', (_req: Request, res: Response) => {

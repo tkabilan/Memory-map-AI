@@ -8,7 +8,7 @@ import type {
   UserProfile,
 } from '../types/memorymap';
 
-import { parseJsonResponse } from './http';
+import { apiUrl, parseJsonResponse } from './http';
 
 // Session auth maintained via HttpOnly cookie + optional in-memory token (never localStorage or URL)
 let memoryAuthToken: string | null = null;
@@ -39,7 +39,7 @@ async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
   if (memoryAuthToken) {
     headers.set('Authorization', `Bearer ${memoryAuthToken}`);
   }
-  const res = await fetch(url, {
+  const res = await fetch(apiUrl(url), {
     ...options,
     headers,
     credentials: 'include',

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { BookOpen, ExternalLink, Info, Search, Square, Volume2 } from 'lucide-react';
 import type { GeoLocation, SourceLink } from '../types/memorymap';
 import { WORLD_JUMP_DESTINATIONS, isSafeHttpUrl } from '../lib/geo';
-import { fallbackGeocodeSearch, fallbackReverseGeocode, parseJsonResponse } from '../lib/http';
+import { apiUrl, fallbackGeocodeSearch, fallbackReverseGeocode, parseJsonResponse } from '../lib/http';
 
 interface StoryPayload {
   headline: string;
@@ -69,7 +69,7 @@ export function StorytellerWorkspace({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/ai/storyteller', {
+      const res = await fetch(apiUrl('/api/ai/storyteller'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ location: loc, category: cat }),
@@ -119,7 +119,9 @@ export function StorytellerWorkspace({
         displayName: string;
       } | undefined;
       try {
-        const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(quickPlace.trim())}`);
+        const res = await fetch(
+          apiUrl(`/api/geocode/search?q=${encodeURIComponent(quickPlace.trim())}`)
+        );
         const json = await parseJsonResponse<{ results?: typeof first[] }>(res);
         first = json.results?.[0];
       } catch {
@@ -129,7 +131,9 @@ export function StorytellerWorkspace({
       if (first) {
         let revLoc: GeoLocation | undefined;
         try {
-          const revRes = await fetch(`/api/geocode/reverse?lat=${first.lat}&lng=${first.lng}`);
+          const revRes = await fetch(
+            apiUrl(`/api/geocode/reverse?lat=${first.lat}&lng=${first.lng}`)
+          );
           const revJson = await parseJsonResponse<{ location?: GeoLocation }>(revRes);
           revLoc = revJson.location;
         } catch {
@@ -157,7 +161,7 @@ export function StorytellerWorkspace({
 
   const handleJumpShortcut = async (dest: (typeof WORLD_JUMP_DESTINATIONS)[number]) => {
     try {
-      const revRes = await fetch(`/api/geocode/reverse?lat=${dest.lat}&lng=${dest.lng}`);
+      const revRes = await fetch(apiUrl(`/api/geocode/reverse?lat=${dest.lat}&lng=${dest.lng}`));
       const revJson = await parseJsonResponse<{ location?: GeoLocation }>(revRes);
       if (revJson.location) {
         onSelectLocation({ ...revJson.location, name: dest.name, zoomHint: dest.zoom });

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { Camera, LocateFixed, MapPin, Search, X } from 'lucide-react';
-import { fallbackGeocodeSearch, parseJsonResponse } from '../lib/http';
+import { apiUrl, fallbackGeocodeSearch, parseJsonResponse } from '../lib/http';
 
 export interface UnifiedSearchResult {
   id: string;
@@ -162,7 +162,7 @@ export function SearchBar({
     }
     setSearching(true);
     try {
-      const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(q)}`);
+      const res = await fetch(apiUrl(`/api/geocode/search?q=${encodeURIComponent(q)}`));
       const json = await parseJsonResponse<{ results?: UnifiedSearchResult[] }>(res);
       setResults(json.results || []);
     } catch {
@@ -255,7 +255,9 @@ export function SearchBar({
 
       // Fallback geocode by name if Place details failed
       try {
-        const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(item.displayName)}`);
+        const res = await fetch(
+          apiUrl(`/api/geocode/search?q=${encodeURIComponent(item.displayName)}`)
+        );
         const json = await parseJsonResponse<{ results?: UnifiedSearchResult[] }>(res);
         const first = json.results?.[0];
         if (first) {

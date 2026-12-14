@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Camera, MapPin, Upload, X } from 'lucide-react';
 import type { GeoLocation } from '../types/memorymap';
-import { fallbackGeocodeSearch, parseJsonResponse } from '../lib/http';
+import { apiUrl, fallbackGeocodeSearch, parseJsonResponse } from '../lib/http';
 
 interface VisionAnalysis {
   suggestedName: string;
@@ -44,7 +44,7 @@ export function VisionModal({ onClose, onOpenOnMap }: VisionModalProps) {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/ai/vision', {
+      const res = await fetch(apiUrl('/api/ai/vision'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -99,7 +99,7 @@ export function VisionModal({ onClose, onOpenOnMap }: VisionModalProps) {
         zoomHint?: number;
       } | undefined;
       try {
-        const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(query)}`);
+        const res = await fetch(apiUrl(`/api/geocode/search?q=${encodeURIComponent(query)}`));
         const json = await parseJsonResponse<{ results?: typeof first[] }>(res);
         first = json.results?.[0];
       } catch {

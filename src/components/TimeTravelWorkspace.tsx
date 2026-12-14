@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Clock, ExternalLink, Info, MapPin, Search } from 'lucide-react';
 import type { GeoLocation, SourceLink } from '../types/memorymap';
 import { WORLD_JUMP_DESTINATIONS, isSafeHttpUrl } from '../lib/geo';
-import { fallbackGeocodeSearch, fallbackReverseGeocode, parseJsonResponse } from '../lib/http';
+import { apiUrl, fallbackGeocodeSearch, fallbackReverseGeocode, parseJsonResponse } from '../lib/http';
 
 interface TimeTravelSnapshot {
   eraTitle: string;
@@ -57,7 +57,7 @@ export function TimeTravelWorkspace({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/ai/time-travel', {
+      const res = await fetch(apiUrl('/api/ai/time-travel'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ location: loc, year: targetYear }),
@@ -93,7 +93,9 @@ export function TimeTravelWorkspace({
         displayName: string;
       } | undefined;
       try {
-        const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(quickPlace.trim())}`);
+        const res = await fetch(
+          apiUrl(`/api/geocode/search?q=${encodeURIComponent(quickPlace.trim())}`)
+        );
         const json = await parseJsonResponse<{ results?: typeof first[] }>(res);
         first = json.results?.[0];
       } catch {
@@ -103,7 +105,9 @@ export function TimeTravelWorkspace({
       if (first) {
         let revLoc: GeoLocation | undefined;
         try {
-          const revRes = await fetch(`/api/geocode/reverse?lat=${first.lat}&lng=${first.lng}`);
+          const revRes = await fetch(
+            apiUrl(`/api/geocode/reverse?lat=${first.lat}&lng=${first.lng}`)
+          );
           const revJson = await parseJsonResponse<{ location?: GeoLocation }>(revRes);
           revLoc = revJson.location;
         } catch {
@@ -131,7 +135,7 @@ export function TimeTravelWorkspace({
 
   const handleJumpShortcut = async (dest: (typeof WORLD_JUMP_DESTINATIONS)[number]) => {
     try {
-      const revRes = await fetch(`/api/geocode/reverse?lat=${dest.lat}&lng=${dest.lng}`);
+      const revRes = await fetch(apiUrl(`/api/geocode/reverse?lat=${dest.lat}&lng=${dest.lng}`));
       const revJson = await parseJsonResponse<{ location?: GeoLocation }>(revRes);
       if (revJson.location) {
         onSelectLocation({ ...revJson.location, name: dest.name, zoomHint: dest.zoom });

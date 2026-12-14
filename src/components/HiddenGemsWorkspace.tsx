@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import type { GeoLocation, NearbyPlace } from '../types/memorymap';
 import { isSafeHttpUrl } from '../lib/geo';
-import { ApiUnavailableError, fallbackNearbyPlaces, parseJsonResponse } from '../lib/http';
+import { ApiUnavailableError, apiUrl, fallbackNearbyPlaces, parseJsonResponse } from '../lib/http';
 
 interface HiddenGemsWorkspaceProps {
   selectedLocation: GeoLocation | null;
@@ -60,9 +60,11 @@ export function HiddenGemsWorkspace({
     setError(null);
     try {
       const res = await fetch(
-        `/api/places/nearby?lat=${selectedLocation.lat}&lng=${selectedLocation.lng}&radius=${radiusVal}&category=${encodeURIComponent(
-          cat === 'All' ? 'all' : cat
-        )}`
+        apiUrl(
+          `/api/places/nearby?lat=${selectedLocation.lat}&lng=${selectedLocation.lng}&radius=${radiusVal}&category=${encodeURIComponent(
+            cat === 'All' ? 'all' : cat
+          )}`
+        )
       );
       const json = await parseJsonResponse<{ places?: NearbyPlace[] }>(res);
       onUpdateNearbyPlaces(json.places || []);

@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import type { GeoLocation, MemoryAttachment, MemoryItem } from '../types/memorymap';
 import { downloadTextFile, exportAtlasAsGeoJson } from '../lib/geo';
-import { fallbackGeocodeSearch, parseJsonResponse } from '../lib/http';
+import { apiUrl, fallbackGeocodeSearch, parseJsonResponse } from '../lib/http';
 
 interface MemoriesWorkspaceProps {
   memories: MemoryItem[];
@@ -200,7 +200,7 @@ export function MemoriesWorkspace({
     try {
       let first: { name: string; lat: number; lng: number; country?: string } | undefined;
       try {
-        const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(query)}`);
+        const res = await fetch(apiUrl(`/api/geocode/search?q=${encodeURIComponent(query)}`));
         const json = await parseJsonResponse<{ results?: typeof first[] }>(res);
         first = json.results?.[0];
       } catch {

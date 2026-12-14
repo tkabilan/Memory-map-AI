@@ -100,6 +100,7 @@ import { ProfileSettingsWorkspace } from './components/ProfileSettingsWorkspace'
 
 import { SearchBar, type UnifiedSearchResult } from './components/SearchBar';
 import {
+  apiUrl,
   fallbackNearbyPlaces,
   fallbackReverseGeocode,
   parseJsonResponse,
@@ -131,6 +132,7 @@ function AppContent({
 }) {
   const [splashDone, setSplashDone] = useState(false);
   const [quotaExceeded, setQuotaExceeded] = useState(false);
+  const [refererError, setRefererError] = useState(false);
   const [activeNav, setActiveNav] = useState<NavSection>('explore');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -204,8 +206,13 @@ function AppContent({
 
   useEffect(() => {
     const onQuotaExceeded = () => setQuotaExceeded(true);
+    const onRefererError = () => setRefererError(true);
     window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
-    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    window.addEventListener('gmp-referer-error', onRefererError);
+    return () => {
+      window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+      window.removeEventListener('gmp-referer-error', onRefererError);
+    };
   }, []);
 
   useEffect(() => {
@@ -314,7 +321,7 @@ function AppContent({
     try {
       let json: { location?: GeoLocation; nearby?: NearbyPlace[] };
       try {
-        const res = await fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`);
+        const res = await fetch(apiUrl(`/api/geocode/reverse?lat=${lat}&lng=${lng}`));
         json = await parseJsonResponse<{ location?: GeoLocation; nearby?: NearbyPlace[] }>(res);
       } catch {
         json = await fallbackReverseGeocode(lat, lng);
@@ -365,7 +372,7 @@ function AppContent({
     try {
       let json: { location?: GeoLocation; nearby?: NearbyPlace[] };
       try {
-        const res = await fetch(`/api/geocode/reverse?lat=${dest.lat}&lng=${dest.lng}`);
+        const res = await fetch(apiUrl(`/api/geocode/reverse?lat=${dest.lat}&lng=${dest.lng}`));
         json = await parseJsonResponse<{ location?: GeoLocation; nearby?: NearbyPlace[] }>(res);
       } catch {
         json = await fallbackReverseGeocode(dest.lat, dest.lng);
@@ -424,7 +431,7 @@ function AppContent({
     try {
       let json: { location?: GeoLocation; nearby?: NearbyPlace[] };
       try {
-        const res = await fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`);
+        const res = await fetch(apiUrl(`/api/geocode/reverse?lat=${lat}&lng=${lng}`));
         json = await parseJsonResponse<{ location?: GeoLocation; nearby?: NearbyPlace[] }>(res);
       } catch {
         json = await fallbackReverseGeocode(lat, lng);
@@ -545,7 +552,7 @@ function AppContent({
       let places: NearbyPlace[] = [];
       try {
         const res = await fetch(
-          `/api/places/nearby?lat=${selectedLocation.lat}&lng=${selectedLocation.lng}`
+          apiUrl(`/api/places/nearby?lat=${selectedLocation.lat}&lng=${selectedLocation.lng}`)
         );
         const json = await parseJsonResponse<{ places?: NearbyPlace[] }>(res);
         places = Array.isArray(json.places) ? json.places : [];
@@ -611,7 +618,7 @@ function AppContent({
     );
 
     try {
-      const res = await fetch('/api/ai/chat', {
+      const res = await fetch(apiUrl('/api/ai/chat'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -969,6 +976,23 @@ function AppContent({
 
       {/* IMMERSIVE CENTER VIEWPORT */}
       <main className="flex-1 min-w-0 relative flex flex-col overflow-hidden">
+        {refererError && (
+          <div className="shrink-0 z-50 px-4 py-2 bg-rose-500/95 text-white text-xs font-medium flex flex-wrap items-center justify-between gap-2 border-b border-rose-600">
+            <span>
+              <strong>Google Maps Domain Not Authorized.</strong> Add{' '}
+              <span className="font-mono">{window.location.origin}/*</span> to your Google Maps API
+              key HTTP referrer restrictions in Google Cloud Console (or switch to 3D Globe).
+            </span>
+            <button
+              type="button"
+              onClick={() => setRefererError(false)}
+              className="px-2 py-0.5 rounded bg-black/20 hover:bg-black/30 text-[11px]"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {quotaExceeded && (
           <div className="shrink-0 z-50 px-4 py-2 bg-amber-500/95 text-slate-950 text-xs font-medium flex flex-wrap items-center justify-between gap-2 border-b border-amber-600">
             <span>
@@ -1780,7 +1804,7 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/health')
+    fetch(apiUrl('/api/health'))
       .then((res) =>
         parseJsonResponse<{
           ok?: boolean;

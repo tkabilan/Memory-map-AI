@@ -29,7 +29,7 @@ import type {
   SourceLink,
 } from '../types/memorymap';
 import { isSafeHttpUrl } from '../lib/geo';
-import { fallbackPhotos, fallbackWeather, parseJsonResponse } from '../lib/http';
+import { apiUrl, fallbackPhotos, fallbackWeather, parseJsonResponse } from '../lib/http';
 
 interface WhatHappenedData {
   summary: string;
@@ -106,7 +106,7 @@ export function LocationIntelligencePanel({
 
     let cancelled = false;
     setWeatherLoading(true);
-    fetch(`/api/place/weather?lat=${location.lat}&lng=${location.lng}`)
+    fetch(apiUrl(`/api/place/weather?lat=${location.lat}&lng=${location.lng}`))
       .then((r) => parseJsonResponse<{ weather?: PlaceWeather }>(r))
       .then((d) => {
         if (!cancelled && d.weather) setWeather(d.weather);
@@ -120,7 +120,7 @@ export function LocationIntelligencePanel({
       });
 
     setPhotosLoading(true);
-    fetch(`/api/place/photos?lat=${location.lat}&lng=${location.lng}`)
+    fetch(apiUrl(`/api/place/photos?lat=${location.lat}&lng=${location.lng}`))
       .then((r) => parseJsonResponse<{ photos?: PlacePhoto[] }>(r))
       .then((d) => {
         if (!cancelled && Array.isArray(d.photos)) setPhotos(d.photos);
@@ -143,7 +143,7 @@ export function LocationIntelligencePanel({
     setWhatHappenedLoading(true);
     setWhatHappenedError(null);
     try {
-      const res = await fetch('/api/ai/what-happened-here', {
+      const res = await fetch(apiUrl('/api/ai/what-happened-here'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ location }),
