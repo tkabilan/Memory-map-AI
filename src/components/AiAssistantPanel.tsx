@@ -23,6 +23,7 @@ interface AiAssistantPanelProps {
   messages: ChatMessage[];
   isThinking: boolean;
   aiConfigured: boolean | null;
+  backendMode?: 'checking' | 'connected' | 'static-preview';
   preferences: UserPreferences;
   memories: MemoryItem[];
   onSendMessage: (text: string) => void;
@@ -113,6 +114,7 @@ export function AiAssistantPanel({
   messages,
   isThinking,
   aiConfigured,
+  backendMode = 'checking',
   preferences,
   memories,
   onSendMessage,
@@ -338,14 +340,25 @@ export function AiAssistantPanel({
         </div>
       </div>
 
-      {aiConfigured === false && (
+      {backendMode === 'static-preview' ? (
+        <div className="mx-4 mt-3 p-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-xs text-amber-700 dark:text-amber-300">
+          <div className="font-semibold">Backend Offline (Static Preview)</div>
+          <p className="mt-0.5 leading-relaxed">
+            Static Share links do not run the Node AI server or inject private API secrets. Deploy
+            to Cloud Run with <span className="font-mono">GEMINI_API_KEY</span> and{' '}
+            <span className="font-mono">VITE_GOOGLE_MAPS_API_KEY</span> to enable live AI when
+            published.
+          </p>
+        </div>
+      ) : aiConfigured === false ? (
         <div className="mx-4 mt-3 p-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-xs text-amber-700 dark:text-amber-300">
           <div className="font-semibold">AI Credentials Required</div>
           <p className="mt-0.5 leading-relaxed">
-            Configure your server Gemini API key in Settings &gt; Secrets to enable live responses.
+            Configure <span className="font-mono">GEMINI_API_KEY</span> in Settings &gt; Secrets (or
+            Cloud Run environment variables) to enable live responses.
           </p>
         </div>
-      )}
+      ) : null}
 
       {/* Conversation Stream */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">

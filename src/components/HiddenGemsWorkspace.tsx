@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { GeoLocation, NearbyPlace } from '../types/memorymap';
 import { isSafeHttpUrl } from '../lib/geo';
+import { ApiUnavailableError, fallbackNearbyPlaces, parseJsonResponse } from '../lib/http';
 
 interface HiddenGemsWorkspaceProps {
   selectedLocation: GeoLocation | null;
@@ -63,10 +64,16 @@ export function HiddenGemsWorkspace({
           cat === 'All' ? 'all' : cat
         )}`
       );
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Scan failed');
+      const json = await parseJsonResponse<{ places?: NearbyPlace[] }>(res);
       onUpdateNearbyPlaces(json.places || []);
     } catch (err) {
+      if (err instanceof ApiUnavailableError || err instanceof TypeError) {
+        const fb = await fallbackNearbyPlaces(selectedLocation.lat, selectedLocation.lng, radiusVal);
+        if (fb.length > 0) {
+          onUpdateNearbyPlaces(fb);
+          return;
+        }
+      }
       setError(err instanceof Error ? err.message : 'Unable to scan real places nearby.');
     } finally {
       setLoading(false);

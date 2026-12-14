@@ -8,6 +8,8 @@ import type {
   UserProfile,
 } from '../types/memorymap';
 
+import { parseJsonResponse } from './http';
+
 // Session auth maintained via HttpOnly cookie + optional in-memory token (never localStorage or URL)
 let memoryAuthToken: string | null = null;
 let authenticatedSessionActive = false;
@@ -42,11 +44,7 @@ async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
     headers,
     credentials: 'include',
   });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error((json as { error?: string }).error || `Request failed (${res.status})`);
-  }
-  return json as T;
+  return parseJsonResponse<T>(res);
 }
 
 export interface AuthResponse {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BookOpen, ExternalLink, Info, Search, Square, Volume2 } from 'lucide-react';
 import type { GeoLocation, SourceLink } from '../types/memorymap';
 import { WORLD_JUMP_DESTINATIONS, isSafeHttpUrl } from '../lib/geo';
+import { fallbackGeocodeSearch, fallbackReverseGeocode, parseJsonResponse } from '../lib/http';
 
 interface StoryPayload {
   headline: string;
@@ -73,8 +74,7 @@ export function StorytellerWorkspace({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ location: loc, category: cat }),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Could not generate story.');
+      const json = await parseJsonResponse<{ story: StoryPayload; sources?: SourceLink[] }>(res);
       setStory(json.story);
       setSources(json.sources || []);
     } catch (err) {
@@ -108,14 +108,36 @@ export function StorytellerWorkspace({
     e.preventDefault();
     if (!quickPlace.trim()) return;
     try {
-      const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(quickPlace.trim())}`);
-      const json = await res.json();
-      const first = json.results?.[0];
+      let first: {
+        id: string;
+        name: string;
+        country?: string;
+        region: string;
+        category?: string;
+        lat: number;
+        lng: number;
+        displayName: string;
+      } | undefined;
+      try {
+        const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(quickPlace.trim())}`);
+        const json = await parseJsonResponse<{ results?: typeof first[] }>(res);
+        first = json.results?.[0];
+      } catch {
+        const fb = await fallbackGeocodeSearch(quickPlace.trim());
+        first = fb[0];
+      }
       if (first) {
-        const revRes = await fetch(`/api/geocode/reverse?lat=${first.lat}&lng=${first.lng}`);
-        const revJson = await revRes.json().catch(() => ({}));
+        let revLoc: GeoLocation | undefined;
+        try {
+          const revRes = await fetch(`/api/geocode/reverse?lat=${first.lat}&lng=${first.lng}`);
+          const revJson = await parseJsonResponse<{ location?: GeoLocation }>(revRes);
+          revLoc = revJson.location;
+        } catch {
+          const fbRev = await fallbackReverseGeocode(first.lat, first.lng);
+          revLoc = fbRev.location;
+        }
         onSelectLocation(
-          revJson.location || {
+          revLoc || {
             id: first.id,
             name: first.name,
             country: first.country || 'World',
@@ -136,13 +158,19 @@ export function StorytellerWorkspace({
   const handleJumpShortcut = async (dest: (typeof WORLD_JUMP_DESTINATIONS)[number]) => {
     try {
       const revRes = await fetch(`/api/geocode/reverse?lat=${dest.lat}&lng=${dest.lng}`);
-      const revJson = await revRes.json();
+      const revJson = await parseJsonResponse<{ location?: GeoLocation }>(revRes);
       if (revJson.location) {
         onSelectLocation({ ...revJson.location, name: dest.name, zoomHint: dest.zoom });
         return;
       }
     } catch {
-      // Fallback
+      try {
+        const fb = await fallbackReverseGeocode(dest.lat, dest.lng);
+        onSelectLocation({ ...fb.location, name: dest.name, country: dest.country, zoomHint: dest.zoom });
+        return;
+      } catch {
+        // Fallback below
+      }
     }
     onSelectLocation({
       id: `jump-${dest.name.toLowerCase()}`,

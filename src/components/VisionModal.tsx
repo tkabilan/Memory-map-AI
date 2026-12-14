@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Camera, MapPin, Upload, X } from 'lucide-react';
 import type { GeoLocation } from '../types/memorymap';
+import { fallbackGeocodeSearch, parseJsonResponse } from '../lib/http';
 
 interface VisionAnalysis {
   suggestedName: string;
@@ -52,8 +53,7 @@ export function VisionModal({ onClose, onOpenOnMap }: VisionModalProps) {
           hint: hint.trim() || undefined,
         }),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Vision analysis failed.');
+      const json = await parseJsonResponse<{ analysis: VisionAnalysis }>(res);
       setResult(json.analysis);
       setCorrectionName(json.analysis?.suggestedName || '');
     } catch (err) {
@@ -88,9 +88,24 @@ export function VisionModal({ onClose, onOpenOnMap }: VisionModalProps) {
     }
 
     try {
-      const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(query)}`);
-      const json = await res.json();
-      const first = json.results?.[0];
+      let first: {
+        id: string;
+        name: string;
+        country?: string;
+        region: string;
+        category?: string;
+        lat: number;
+        lng: number;
+        zoomHint?: number;
+      } | undefined;
+      try {
+        const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(query)}`);
+        const json = await parseJsonResponse<{ results?: typeof first[] }>(res);
+        first = json.results?.[0];
+      } catch {
+        const fb = await fallbackGeocodeSearch(query);
+        first = fb[0];
+      }
       if (first) {
         onOpenOnMap({
           id: first.id,

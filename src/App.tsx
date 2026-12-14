@@ -99,8 +99,15 @@ import { JourneyPlannerWorkspace } from './components/JourneyPlannerWorkspace';
 import { ProfileSettingsWorkspace } from './components/ProfileSettingsWorkspace';
 
 import { SearchBar, type UnifiedSearchResult } from './components/SearchBar';
+import {
+  fallbackNearbyPlaces,
+  fallbackReverseGeocode,
+  parseJsonResponse,
+} from './lib/http';
 
-const MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) || '';
+const BUILD_MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) || '';
+
+type BackendMode = 'checking' | 'connected' | 'static-preview';
 
 const MAIN_NAV: Array<{ id: NavSection; label: string; shortLabel: string; icon: typeof Compass }> = [
   { id: 'explore', label: 'Explore World', shortLabel: 'Explore', icon: Compass },
@@ -111,7 +118,17 @@ const MAIN_NAV: Array<{ id: NavSection; label: string; shortLabel: string; icon:
   { id: 'journey-planner', label: 'Journey Planner', shortLabel: 'Journeys', icon: Route },
 ];
 
-function AppContent({ hasMapsProvider }: { hasMapsProvider: boolean }) {
+function AppContent({
+  hasMapsProvider,
+  mapsApiKey,
+  aiConfigured,
+  backendMode,
+}: {
+  hasMapsProvider: boolean;
+  mapsApiKey: string;
+  aiConfigured: boolean | null;
+  backendMode: BackendMode;
+}) {
   const [splashDone, setSplashDone] = useState(false);
   const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [activeNav, setActiveNav] = useState<NavSection>('explore');
@@ -179,7 +196,6 @@ function AppContent({ hasMapsProvider }: { hasMapsProvider: boolean }) {
   const layersContainerRef = useRef<HTMLDivElement | null>(null);
 
   // AI, Notifications & Modals
-  const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
   const [aiThinking, setAiThinking] = useState(false);
   const [visionOpen, setVisionOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -197,13 +213,6 @@ function AppContent({ hasMapsProvider }: { hasMapsProvider: boolean }) {
     if (preferences.theme === 'dark') root.classList.add('dark');
     else root.classList.remove('dark');
   }, [preferences.theme]);
-
-  useEffect(() => {
-    fetch('/api/health')
-      .then((r) => r.json())
-      .then((d) => setAiConfigured(Boolean(d.aiConfigured)))
-      .catch(() => setAiConfigured(false));
-  }, []);
 
   // Automatically restore HttpOnly cookie-backed session on page reload
   useEffect(() => {
@@ -303,8 +312,13 @@ function AppContent({ hasMapsProvider }: { hasMapsProvider: boolean }) {
     setLocationPanelOpen(true);
     setLocationLoading(true);
     try {
-      const res = await fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`);
-      const json = await res.json();
+      let json: { location?: GeoLocation; nearby?: NearbyPlace[] };
+      try {
+        const res = await fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`);
+        json = await parseJsonResponse<{ location?: GeoLocation; nearby?: NearbyPlace[] }>(res);
+      } catch {
+        json = await fallbackReverseGeocode(lat, lng);
+      }
       if (json.location) {
         setSelectedLocation({
           ...json.location,
@@ -349,8 +363,13 @@ function AppContent({ hasMapsProvider }: { hasMapsProvider: boolean }) {
     setLocationPanelOpen(true);
     setLocationLoading(true);
     try {
-      const res = await fetch(`/api/geocode/reverse?lat=${dest.lat}&lng=${dest.lng}`);
-      const json = await res.json();
+      let json: { location?: GeoLocation; nearby?: NearbyPlace[] };
+      try {
+        const res = await fetch(`/api/geocode/reverse?lat=${dest.lat}&lng=${dest.lng}`);
+        json = await parseJsonResponse<{ location?: GeoLocation; nearby?: NearbyPlace[] }>(res);
+      } catch {
+        json = await fallbackReverseGeocode(dest.lat, dest.lng);
+      }
       if (json.location) {
         setSelectedLocation({
           ...json.location,
@@ -403,8 +422,13 @@ function AppContent({ hasMapsProvider }: { hasMapsProvider: boolean }) {
     setLocationLoading(true);
 
     try {
-      const res = await fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`);
-      const json = await res.json();
+      let json: { location?: GeoLocation; nearby?: NearbyPlace[] };
+      try {
+        const res = await fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`);
+        json = await parseJsonResponse<{ location?: GeoLocation; nearby?: NearbyPlace[] }>(res);
+      } catch {
+        json = await fallbackReverseGeocode(lat, lng);
+      }
       const loc: GeoLocation = json.location || {
         id: `coord-${lat.toFixed(4)}-${lng.toFixed(4)}`,
         name: `Selected Point (${lat.toFixed(3)}°, ${lng.toFixed(3)}°)`,
@@ -518,14 +542,18 @@ function AppContent({ hasMapsProvider }: { hasMapsProvider: boolean }) {
   const handleFindNearby = async () => {
     if (!selectedLocation) return;
     try {
-      const res = await fetch(
-        `/api/places/nearby?lat=${selectedLocation.lat}&lng=${selectedLocation.lng}`
-      );
-      const json = await res.json();
-      if (Array.isArray(json.places)) {
-        setNearbyPlaces(json.places);
-        showNotice(`Found ${json.places.length} nearby places on the map.`);
+      let places: NearbyPlace[] = [];
+      try {
+        const res = await fetch(
+          `/api/places/nearby?lat=${selectedLocation.lat}&lng=${selectedLocation.lng}`
+        );
+        const json = await parseJsonResponse<{ places?: NearbyPlace[] }>(res);
+        places = Array.isArray(json.places) ? json.places : [];
+      } catch {
+        places = await fallbackNearbyPlaces(selectedLocation.lat, selectedLocation.lng);
       }
+      setNearbyPlaces(places);
+      showNotice(`Found ${places.length} nearby places on the map.`);
     } catch {
       showNotice('Could not load nearby places.');
     }
@@ -604,10 +632,10 @@ function AppContent({ hasMapsProvider }: { hasMapsProvider: boolean }) {
           })),
         }),
       });
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || 'AI service returned an error.');
-      }
+      const json = await parseJsonResponse<{
+        reply: string;
+        sources?: ChatMessage['sources'];
+      }>(res);
 
       const aiMsg: ChatMessage = {
         id: `msg-${Date.now()}-a`,
@@ -1041,6 +1069,9 @@ function AppContent({ hasMapsProvider }: { hasMapsProvider: boolean }) {
                   });
                   setLocationPanelOpen(true);
                 }}
+                mapsApiKey={mapsApiKey}
+                backendMode={backendMode}
+                onSwitchToGlobe={() => setMapViewMode('globe')}
               />
             ) : (
               <OrbitalGlobe
@@ -1659,6 +1690,7 @@ function AppContent({ hasMapsProvider }: { hasMapsProvider: boolean }) {
             messages={messages}
             isThinking={aiThinking}
             aiConfigured={aiConfigured}
+            backendMode={backendMode}
             preferences={preferences}
             memories={memories}
             onSendMessage={handleSendAiMessage}
@@ -1742,17 +1774,61 @@ function AppContent({ hasMapsProvider }: { hasMapsProvider: boolean }) {
 }
 
 export default function App() {
-  if (!MAPS_API_KEY) {
-    return <AppContent hasMapsProvider={false} />;
+  const [mapsApiKey, setMapsApiKey] = useState<string>(BUILD_MAPS_API_KEY);
+  const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
+  const [backendMode, setBackendMode] = useState<BackendMode>('checking');
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/health')
+      .then((res) =>
+        parseJsonResponse<{
+          ok?: boolean;
+          aiConfigured?: boolean;
+          mapsApiKey?: string;
+        }>(res)
+      )
+      .then((data) => {
+        if (cancelled) return;
+        setBackendMode('connected');
+        setAiConfigured(Boolean(data.aiConfigured));
+        if (!BUILD_MAPS_API_KEY && data.mapsApiKey) {
+          setMapsApiKey(data.mapsApiKey);
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setBackendMode('static-preview');
+        setAiConfigured(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!mapsApiKey) {
+    return (
+      <AppContent
+        hasMapsProvider={false}
+        mapsApiKey=""
+        aiConfigured={aiConfigured}
+        backendMode={backendMode}
+      />
+    );
   }
   return (
     <APIProvider
-      apiKey={MAPS_API_KEY}
+      apiKey={mapsApiKey}
       libraries={['places', 'marker', 'routes', 'streetView', 'geometry']}
       language="en"
       region="US"
     >
-      <AppContent hasMapsProvider={true} />
+      <AppContent
+        hasMapsProvider={true}
+        mapsApiKey={mapsApiKey}
+        aiConfigured={aiConfigured}
+        backendMode={backendMode}
+      />
     </APIProvider>
   );
 }

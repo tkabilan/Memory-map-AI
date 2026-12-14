@@ -20,6 +20,7 @@ import type {
   SavedJourney,
 } from '../types/memorymap';
 import { downloadTextFile, exportJourneyAsGpx, totalRouteDistanceKm } from '../lib/geo';
+import { fallbackGeocodeSearch, parseJsonResponse } from '../lib/http';
 
 interface JourneyPlannerWorkspaceProps {
   selectedLocation: GeoLocation | null;
@@ -157,8 +158,14 @@ export function JourneyPlannerWorkspace({
           pace,
         }),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Could not generate journey.');
+      const json = await parseJsonResponse<{
+        journey?: {
+          title?: string;
+          summary?: string;
+          stops?: JourneyStop[];
+          practicalNotes?: string[];
+        };
+      }>(res);
       if (!json.journey?.stops?.length) {
         throw new Error('Could not structure itinerary stops. Try a clearer destination name.');
       }
@@ -240,11 +247,17 @@ export function JourneyPlannerWorkspace({
     setAddingStop(true);
     setError(null);
     try {
-      const res = await fetch(
-        `/api/geocode/search?q=${encodeURIComponent(customStopName.trim())}`
-      );
-      const json = await res.json();
-      const first = json.results?.[0];
+      let first: { name: string; lat: number; lng: number; region: string; displayName: string } | undefined;
+      try {
+        const res = await fetch(
+          `/api/geocode/search?q=${encodeURIComponent(customStopName.trim())}`
+        );
+        const json = await parseJsonResponse<{ results?: typeof first[] }>(res);
+        first = json.results?.[0];
+      } catch {
+        const fb = await fallbackGeocodeSearch(customStopName.trim());
+        first = fb[0];
+      }
       if (!first) {
         setError('Could not geocode that stop name.');
         return;

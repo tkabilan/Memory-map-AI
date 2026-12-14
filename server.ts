@@ -110,9 +110,19 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
   next();
 }
 
+function getGeminiApiKey(): string {
+  const raw = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
+  return raw && raw !== 'MY_GEMINI_API_KEY' ? raw : '';
+}
+
+function getMapsApiKey(): string {
+  const raw = process.env.VITE_GOOGLE_MAPS_API_KEY || process.env.GOOGLE_MAPS_API_KEY || '';
+  return raw && raw !== 'MY_GOOGLE_MAPS_API_KEY' ? raw : '';
+}
+
 function getAiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
     return null;
   }
   return new GoogleGenAI({
@@ -664,15 +674,16 @@ async function startServer() {
   app.use(express.json({ limit: '15mb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    const aiConfigured = Boolean(
-      process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
-    );
+    const aiConfigured = Boolean(getGeminiApiKey());
+    const mapsApiKey = getMapsApiKey();
     const supabaseConfigured = Boolean(
       process.env.VITE_SUPABASE_URL && process.env.VITE_SUPABASE_ANON_KEY
     );
     res.json({
       ok: true,
       aiConfigured,
+      mapsConfigured: Boolean(mapsApiKey),
+      mapsApiKey: mapsApiKey || undefined,
       supabaseConfigured,
       sqlitePersistence: true,
       model: PRIMARY_MODEL,
@@ -2048,6 +2059,10 @@ Ensure every stop has accurate real-world latitude and longitude coordinates, re
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Journey planning failed' });
     }
+  });
+
+  app.use('/api', (_req: Request, res: Response) => {
+    res.status(404).json({ error: 'API endpoint not found' });
   });
 
   if (process.env.NODE_ENV !== 'production') {

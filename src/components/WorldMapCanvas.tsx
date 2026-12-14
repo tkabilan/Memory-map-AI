@@ -35,6 +35,9 @@ export interface WorldMapCanvasProps {
   layerVisibility: MapLayerVisibility;
   showMemoriesOnMap: boolean;
   tilt3D?: boolean;
+  mapsApiKey?: string;
+  backendMode?: 'checking' | 'connected' | 'static-preview';
+  onSwitchToGlobe?: () => void;
   streetViewTarget?: { lat: number; lng: number; name: string } | null;
   onCloseStreetView?: () => void;
   resizeTrigger?: string | boolean;
@@ -521,6 +524,9 @@ export function WorldMapCanvas({
   layerVisibility,
   showMemoriesOnMap,
   tilt3D = false,
+  mapsApiKey,
+  backendMode = 'checking',
+  onSwitchToGlobe,
   streetViewTarget = null,
   onCloseStreetView,
   resizeTrigger,
@@ -530,7 +536,8 @@ export function WorldMapCanvas({
   onSelectNearby,
 }: WorldMapCanvasProps) {
   const apiStatus = useApiLoadingStatus();
-  const mapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
+  const resolvedApiKey =
+    mapsApiKey || (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) || '';
 
   const [hoveredTooltip, setHoveredTooltip] = useState<{
     id: string;
@@ -575,15 +582,38 @@ export function WorldMapCanvas({
     return out;
   }, [measurePoints]);
 
-  if (!mapsApiKey) {
+  if (!resolvedApiKey) {
     return (
       <div className="w-full h-full flex items-center justify-center bg-slate-100 dark:bg-[#080E1C] p-6">
         <div className="max-w-md text-center space-y-3 p-6 rounded-2xl bg-white dark:bg-[#101D32] border border-slate-200 dark:border-white/10 shadow-xl">
           <AlertTriangle className="w-8 h-8 text-amber-500 mx-auto" />
           <h3 className="font-display text-sm font-semibold">Google Maps Key Not Configured</h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-            Set <span className="font-mono">VITE_GOOGLE_MAPS_API_KEY</span> in your environment secrets to render Google Maps, Street View 360°, and route geometry. You can still explore using the 3D Globe view above.
+            {backendMode === 'static-preview' ? (
+              <>
+                Public static Share previews withhold your private API secrets and backend routes.
+                Deploy the full-stack app to Cloud Run with{' '}
+                <span className="font-mono">VITE_GOOGLE_MAPS_API_KEY</span> and{' '}
+                <span className="font-mono">GEMINI_API_KEY</span> configured to enable live Google Maps.
+              </>
+            ) : (
+              <>
+                Set <span className="font-mono">VITE_GOOGLE_MAPS_API_KEY</span> in your environment
+                secrets (or Cloud Run variables) to render Google Maps, Street View 360°, and route
+                geometry.
+              </>
+            )}
           </p>
+          {onSwitchToGlobe && (
+            <button
+              type="button"
+              onClick={onSwitchToGlobe}
+              className="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#20D9C2] hover:bg-[#2be8d0] text-[#080E1C] text-xs font-semibold transition-colors"
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span>Explore on 3D Globe Instead</span>
+            </button>
+          )}
         </div>
       </div>
     );
@@ -596,8 +626,19 @@ export function WorldMapCanvas({
           <AlertTriangle className="w-8 h-8 text-amber-500 mx-auto" />
           <h3 className="font-display text-sm font-semibold">Google Maps Unavailable</h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-            Google Maps could not initialize (check API quota or network connection). Switch to the 3D Globe view to keep exploring.
+            Google Maps could not initialize (check API quota, referrer restrictions, or network
+            connection). Switch to the 3D Globe view to keep exploring.
           </p>
+          {onSwitchToGlobe && (
+            <button
+              type="button"
+              onClick={onSwitchToGlobe}
+              className="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#20D9C2] hover:bg-[#2be8d0] text-[#080E1C] text-xs font-semibold transition-colors"
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span>Switch to 3D Globe</span>
+            </button>
+          )}
         </div>
       </div>
     );

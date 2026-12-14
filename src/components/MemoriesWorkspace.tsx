@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import type { GeoLocation, MemoryAttachment, MemoryItem } from '../types/memorymap';
 import { downloadTextFile, exportAtlasAsGeoJson } from '../lib/geo';
+import { fallbackGeocodeSearch, parseJsonResponse } from '../lib/http';
 
 interface MemoriesWorkspaceProps {
   memories: MemoryItem[];
@@ -197,9 +198,15 @@ export function MemoriesWorkspace({
     setGeoLookingUp(true);
     setGeoLookupStatus(null);
     try {
-      const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(query)}`);
-      const json = await res.json();
-      const first = json.results?.[0];
+      let first: { name: string; lat: number; lng: number; country?: string } | undefined;
+      try {
+        const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(query)}`);
+        const json = await parseJsonResponse<{ results?: typeof first[] }>(res);
+        first = json.results?.[0];
+      } catch {
+        const fb = await fallbackGeocodeSearch(query);
+        first = fb[0];
+      }
       if (!first) {
         setGeoLookupStatus('No coordinates found for that place.');
         return;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { Camera, LocateFixed, MapPin, Search, X } from 'lucide-react';
+import { fallbackGeocodeSearch, parseJsonResponse } from '../lib/http';
 
 export interface UnifiedSearchResult {
   id: string;
@@ -162,10 +163,11 @@ export function SearchBar({
     setSearching(true);
     try {
       const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(q)}`);
-      const json = await res.json();
+      const json = await parseJsonResponse<{ results?: UnifiedSearchResult[] }>(res);
       setResults(json.results || []);
     } catch {
-      setResults([]);
+      const fallbackResults = await fallbackGeocodeSearch(q);
+      setResults(fallbackResults);
     } finally {
       setSearching(false);
     }
@@ -254,13 +256,18 @@ export function SearchBar({
       // Fallback geocode by name if Place details failed
       try {
         const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(item.displayName)}`);
-        const json = await res.json();
+        const json = await parseJsonResponse<{ results?: UnifiedSearchResult[] }>(res);
         const first = json.results?.[0];
         if (first) {
           onSelectResult(first);
+          return;
         }
       } catch {
-        // Ignore
+        // Fallback to direct Nominatim search when backend is unavailable
+      }
+      const fallback = await fallbackGeocodeSearch(item.displayName);
+      if (fallback[0]) {
+        onSelectResult(fallback[0]);
       }
     },
     [onSelectResult]

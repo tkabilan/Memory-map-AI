@@ -29,6 +29,7 @@ import type {
   SourceLink,
 } from '../types/memorymap';
 import { isSafeHttpUrl } from '../lib/geo';
+import { fallbackPhotos, fallbackWeather, parseJsonResponse } from '../lib/http';
 
 interface WhatHappenedData {
   summary: string;
@@ -106,22 +107,28 @@ export function LocationIntelligencePanel({
     let cancelled = false;
     setWeatherLoading(true);
     fetch(`/api/place/weather?lat=${location.lat}&lng=${location.lng}`)
-      .then((r) => r.json())
+      .then((r) => parseJsonResponse<{ weather?: PlaceWeather }>(r))
       .then((d) => {
         if (!cancelled && d.weather) setWeather(d.weather);
       })
-      .catch(() => {})
+      .catch(async () => {
+        const fb = await fallbackWeather(location.lat, location.lng);
+        if (!cancelled && fb) setWeather(fb);
+      })
       .finally(() => {
         if (!cancelled) setWeatherLoading(false);
       });
 
     setPhotosLoading(true);
     fetch(`/api/place/photos?lat=${location.lat}&lng=${location.lng}`)
-      .then((r) => r.json())
+      .then((r) => parseJsonResponse<{ photos?: PlacePhoto[] }>(r))
       .then((d) => {
         if (!cancelled && Array.isArray(d.photos)) setPhotos(d.photos);
       })
-      .catch(() => {})
+      .catch(async () => {
+        const fb = await fallbackPhotos(location.lat, location.lng);
+        if (!cancelled && fb.length > 0) setPhotos(fb);
+      })
       .finally(() => {
         if (!cancelled) setPhotosLoading(false);
       });
@@ -141,10 +148,10 @@ export function LocationIntelligencePanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ location }),
       });
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || 'Could not load historical briefing.');
-      }
+      const json = await parseJsonResponse<{
+        data: WhatHappenedData;
+        sources?: SourceLink[];
+      }>(res);
       setWhatHappenedData(json.data);
       setWhatHappenedSources(json.sources || []);
     } catch (err) {
