@@ -18,17 +18,22 @@ Explore the World. Remember Everything.
 3. Run in development:
    `npm run dev`
 
-## Deploy from GitHub to Your Own Domain
+## Deploy from GitHub to Vercel (Custom Domain)
 
-MemoryMap AI is a full-stack app (React + Vite frontend + Express `/api/*` backend in `server.ts`).
+This repository includes `vercel.json` and `/api/index.ts` so all `/api/*` AI & geocoding routes run automatically as Vercel Serverless Functions alongside your React frontend:
 
-1. **Full-Stack Hosting (Recommended — Cloud Run, Render, Railway, or VPS with Node 22+):**
-   - Build command: `npm run build`
-   - Start command: `npm start` (`node server.ts`)
-   - Add `GEMINI_API_KEY` and `VITE_GOOGLE_MAPS_API_KEY` in your host's Environment Variables / Secrets panel.
-   - Note: Never commit `.env` or `.env.local` to GitHub (`.gitignore` already excludes them).
-2. **If Hosting Frontend Separately (e.g., Vercel / Netlify / Custom Static Domain):**
-   - Deploy `server.ts` on Cloud Run / Render / Railway with `GEMINI_API_KEY`, `VITE_GOOGLE_MAPS_API_KEY`, and `ALLOWED_ORIGINS=https://yourdomain.com`.
-   - Set `VITE_API_BASE_URL=https://your-backend-url` in your frontend host's build environment variables.
-3. **Google Maps Key Domain Authorization:**
-   - In Google Cloud Console -> **APIs & Services -> Credentials**, open your Maps API key and add `https://yourdomain.com/*` (and `https://*.yourdomain.com/*`) under **Website restrictions (HTTP referrers)**, with Maps JavaScript API, Places API (New), Routes API, and Street View enabled.
+1. Push this repo to **GitHub** and import it in **Vercel**.
+2. Keep Framework Preset as **Vite** (`npm run build` → `dist`).
+3. In **Vercel Project → Settings → Environment Variables**, add:
+   - `GEMINI_API_KEY` (your Gemini AI Studio / Google AI API key)
+   - `VITE_GOOGLE_MAPS_API_KEY` (your Google Maps Platform API key)
+   - Redeploy once after adding environment variables so Vite bakes `VITE_GOOGLE_MAPS_API_KEY` into the frontend bundle.
+4. **Authorize your Vercel & custom domain for Google Maps:**
+   - In Google Cloud Console → **APIs & Services → Credentials**, open your Google Maps API key and add `https://*.vercel.app/*`, `https://yourdomain.com/*`, and `https://*.yourdomain.com/*` under **Website restrictions (HTTP referrers)**, with **Maps JavaScript API**, **Places API (New)**, **Routes API**, and **Street View** enabled.
+
+## Deploy to Node Hosting (Cloud Run, Render, Railway, or VPS)
+
+- Build command: `npm run build`
+- Start command: `npm start` (`node server.ts`, requires Node.js 22+)
+- Add `GEMINI_API_KEY` and `VITE_GOOGLE_MAPS_API_KEY` in your host's Environment Variables / Secrets panel.
+- Note: Never commit `.env` or `.env.local` to GitHub (`.gitignore` already excludes them).

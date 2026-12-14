@@ -1,8 +1,19 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+
+interface StatementLike {
+  get: (...args: unknown[]) => unknown;
+  all: (...args: unknown[]) => unknown[];
+  run: (...args: unknown[]) => unknown;
+}
+
+interface DatabaseLike {
+  exec: (sql: string) => void;
+  prepare: (sql: string) => StatementLike;
+}
 
 function resolveDbPath(): string {
   if (process.env.DB_PATH) {
@@ -26,8 +37,37 @@ function resolveDbPath(): string {
   }
 }
 
-const DB_PATH = resolveDbPath();
-export const db = new DatabaseSync(DB_PATH);
+function createNoopDb(): DatabaseLike {
+  const stmt: StatementLike = {
+    get: () => undefined,
+    all: () => [],
+    run: () => ({ changes: 0 }),
+  };
+  return {
+    exec: () => {},
+    prepare: () => stmt,
+  };
+}
+
+let sqliteEnabled = false;
+let dbInstance: DatabaseLike = createNoopDb();
+
+try {
+  const req = createRequire(import.meta.url);
+  const sqliteMod = req('node:sqlite') as {
+    DatabaseSync?: new (path: string) => DatabaseLike;
+  };
+  if (sqliteMod?.DatabaseSync) {
+    dbInstance = new sqliteMod.DatabaseSync(resolveDbPath());
+    sqliteEnabled = true;
+  }
+} catch {
+  sqliteEnabled = false;
+  dbInstance = createNoopDb();
+}
+
+export const sqliteAvailable = sqliteEnabled;
+export const db = dbInstance;
 
 db.exec('PRAGMA journal_mode = WAL;');
 db.exec('PRAGMA foreign_keys = ON;');
